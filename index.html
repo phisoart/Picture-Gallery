@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Modern Virtual Gallery</title>
+	<link rel="stylesheet" href="style.css">
+	<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+	<!-- Import Three.js from CDN -->
+	<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+
+<body>
+	<style>
+		/* Minimap Styles */
+		/* Minimap Styles */
+		#minimap-container {
+			position: absolute;
+			bottom: 30px;
+			/* Lowered */
+			left: 20px;
+			width: 160px;
+			/* Reduced to ~80% of 200 */
+			height: 160px;
+			background: rgba(18, 18, 18, 0.6);
+			/* Semi-transparent */
+			opacity: 0.8;
+			/* Make entire element semi-transparent */
+			border: 3px solid rgba(50, 50, 50, 0.9);
+			/* Bold Dark Border */
+			border-radius: 8px;
+			backdrop-filter: blur(2px);
+			z-index: 90;
+			overflow: hidden;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+		}
+
+		#minimap {
+			width: 100%;
+			height: 100%;
+			cursor: default !important;
+			display: block;
+		}
+
+		#minimap-overlay {
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			display: grid;
+			grid-template-columns: repeat(10, 1fr);
+			grid-template-rows: repeat(10, 1fr);
+			z-index: 100;
+			/* Higher than canvas */
+		}
+
+		/* Garden Minimap Styles - Same as Tour Minimap */
+		#garden-minimap-container {
+			position: absolute;
+			bottom: 30px;
+			left: 20px;
+			/* 투어 맵과 같은 위치 */
+			width: 160px;
+			/* 투어 맵과 같은 크기 */
+			height: 160px;
+			background: rgba(10, 30, 60, 0.7);
+			/* 블루 톤 */
+			opacity: 0.8;
+			border: 3px solid rgba(0, 191, 255, 0.9);
+			/* 블루 테두리 */
+			border-radius: 8px;
+			backdrop-filter: blur(2px);
+			z-index: 90;
+			/* 투어 맵과 같은 z-index */
+			overflow: hidden;
+			box-shadow: 0 4px 20px rgba(76, 175, 80, 0.3);
+		}
+
+		#garden-minimap {
+			width: 100%;
+			height: 100%;
+			display: block;
+		}
+
+		/* Tour Info Overlay */
+		#tour-info {
+			position: absolute;
+			top: 20px;
+			right: 20px;
+			background: rgba(18, 18, 18, 0.75);
+			color: #e0e0e0;
+			padding: 12px 18px;
+			border-radius: 8px;
+			font-family: 'Outfit', sans-serif;
+			font-size: 15px;
+			backdrop-filter: blur(6px);
+			z-index: 95;
+			border: 1px solid rgba(255, 255, 255, 0.15);
+			box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+			pointer-events: none;
+			transition: opacity 0.3s ease;
+			display: none;
+		}
+
+		#tour-info.visible {
+			display: block;
+		}
+
+		#tour-info h5 {
+			margin: 0 0 6px 0;
+			font-size: 13px;
+			text-transform: uppercase;
+			letter-spacing: 1px;
+			color: #aaa;
+			text-align: center;
+		}
+
+		#tour-info .time-val {
+			font-weight: 600;
+			color: #fff;
+			font-size: 18px;
+			text-align: center;
+		}
+
+
+
+		/* Radar Styles */
+		#radar-container {
+			position: absolute;
+			bottom: 30px;
+			right: 20px;
+			width: 160px;
+			height: 160px;
+			background: rgba(18, 18, 18, 0.6);
+			opacity: 0;
+			/* Hidden by default */
+			transition: opacity 1s;
+			/* Fade in transition */
+			border: 3px solid rgba(50, 50, 50, 0.9);
+			border-radius: 8px;
+			/* Circular Radar */
+			backdrop-filter: blur(2px);
+			z-index: 95;
+			overflow: hidden;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+		}
+
+		#radar {
+			width: 100%;
+			height: 100%;
+		}
+	</style>
+	<!-- Audio Player (Top Left) -->
+	<div id="audio-controls">
+		<button id="btn-audio-toggle" title="Play/Pause">
+			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+				<polygon points="5 3 19 12 5 21 5 3"></polygon>
+			</svg>
+		</button>
+		<canvas id="audio-visualizer" width="92" height="18"></canvas>
+	</div>
+
+	<style>
+		#audio-controls {
+			position: absolute;
+			top: 15px;
+			left: 15px;
+			width: 154px;
+			height: 34px;
+			background: rgba(18, 18, 18, 0.75);
+			border-radius: 17px;
+			display: flex;
+			align-items: center;
+			padding: 0 9px;
+			gap: 5px;
+			backdrop-filter: blur(10px);
+			border: 1px solid rgba(255, 255, 255, 0.15);
+			z-index: 200;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+			transition: transform 0.2s, border-color 0.2s, opacity 1s;
+			/* Added opacity transition */
+			opacity: 0;
+			/* Hidden by default */
+		}
+
+		#audio-controls:hover {
+			transform: scale(1.02);
+			border-color: rgba(255, 255, 255, 0.4);
+			background: rgba(18, 18, 18, 0.85);
+		}
+
+		#btn-audio-toggle {
+			background: rgba(255, 255, 255, 0.1);
+			border: none;
+			color: #fff;
+			cursor: pointer;
+			border-radius: 50%;
+			width: 24px;
+			height: 24px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			transition: background 0.2s;
+			flex-shrink: 0;
+		}
+
+		#btn-audio-toggle:hover {
+			background: rgba(255, 255, 255, 0.2);
+		}
+
+		#audio-visualizer {
+			flex: 1;
+			height: 18px;
+			width: 100%;
+			opacity: 0.9;
+		}
+	</style>
+
+	<div id="minimap-container" style="opacity: 0; transition: opacity 1s;"> <!-- Hidden by default -->
+		<canvas id="minimap" width="200" height="200"></canvas>
+		<div id="minimap-overlay"></div>
+	</div>
+
+	<!-- Garden Minimap (Left Bottom) -->
+	<div id="garden-minimap-container" style="opacity: 0; transition: opacity 1s;">
+		<canvas id="garden-minimap" width="200" height="200"></canvas>
+	</div>
+
+	<!-- Radar (In-Room Map) -->
+	<div id="radar-container">
+		<canvas id="radar" width="200" height="200"></canvas>
+	</div>
+
+	<!-- Tour Status Info (Top Right) -->
+	<div id="tour-info">
+		<h5>STATUS</h5>
+		<div class="time-val">TOUR ON</div>
+	</div>
+
+	<style>
+		@keyframes tour-blink {
+			0% {
+				opacity: 1;
+				box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+			}
+
+			50% {
+				opacity: 0.8;
+				box-shadow: 0 0 25px rgba(76, 175, 80, 0.9);
+			}
+
+			100% {
+				opacity: 1;
+				box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+			}
+		}
+
+		.tour-active-blink {
+			background: linear-gradient(135deg, #4CAF50, #2E7D32) !important;
+			color: white !important;
+			border-color: #66bb6a !important;
+			animation: tour-blink 1.5s infinite ease-in-out;
+		}
+
+		/* For text-only elements or div containers */
+		div.tour-active-blink {
+			background: rgba(76, 175, 80, 0.2) !important;
+			/* Semi-transparent bg for info box */
+			border: 1px solid #4CAF50 !important;
+			color: #4CAF50 !important;
+			box-shadow: 0 0 15px rgba(76, 175, 80, 0.5) !important;
+		}
+
+		div.tour-active-blink .time-val {
+			color: #fff !important;
+			text-shadow: 0 0 5px #4CAF50;
+		}
+
+		/* Photo Date Highlight in Status - Enhanced Red Blinking */
+		#tour-info .time-val.photo-date {
+			color: #ff0000 !important;
+			/* 순수 빨간색 */
+			font-size: 24px;
+			/* 더 크게 */
+			font-weight: 800;
+			/* 더 굵게 */
+			text-shadow: 0 0 15px rgba(255, 0, 0, 1), 0 0 25px rgba(255, 0, 0, 0.8);
+			animation: date-blink 1s ease-in-out infinite;
+			/* 더 빠르게 */
+			letter-spacing: 1px;
+			/* 글자 간격 */
+		}
+
+		@keyframes date-blink {
+
+			0%,
+			100% {
+				color: #ff0000;
+				text-shadow:
+					0 0 15px rgba(255, 0, 0, 1),
+					0 0 25px rgba(255, 0, 0, 0.8),
+					0 0 35px rgba(255, 0, 0, 0.6);
+				opacity: 1;
+			}
+
+			50% {
+				color: #ff6666;
+				/* 밝은 빨간색 */
+				text-shadow:
+					0 0 25px rgba(255, 0, 0, 1),
+					0 0 40px rgba(255, 0, 0, 1),
+					0 0 60px rgba(255, 0, 0, 0.8),
+					0 0 80px rgba(255, 0, 0, 0.6);
+				opacity: 0.9;
+			}
+		}
+	</style>
+
+	<!-- Tour Control Menu -->
+	<style>
+		#tour-menu-panel {
+			position: absolute;
+			bottom: 30px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 280px;
+			/* Wider for 4 cols */
+			/* Reduced width for icons */
+			background: rgba(18, 18, 18, 0.8);
+			border: 2px solid rgba(80, 80, 80, 0.8);
+			border-radius: 12px;
+			backdrop-filter: blur(8px);
+			z-index: 95;
+			padding: 10px;
+			display: grid;
+			grid-template-columns: repeat(4, 1fr);
+			gap: 8px;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+			opacity: 0;
+			/* Hidden by default */
+			transition: opacity 1s;
+			/* Fade in transition */
+		}
+
+		.tour-btn {
+			background: rgba(255, 255, 255, 0.1);
+			border: 1px solid rgba(255, 255, 255, 0.15);
+			color: #eee;
+			padding: 10px 0;
+			border-radius: 6px;
+			cursor: pointer;
+			text-align: center;
+			transition: all 0.2s ease;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			height: 48px;
+			/* Fixed height */
+		}
+
+		.tour-btn svg {
+			pointer-events: none;
+			/* Let button handle clicks */
+		}
+
+		.tour-btn:hover {
+			background: rgba(255, 255, 255, 0.2);
+			transform: translateY(-1px);
+			box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+		}
+
+		.tour-btn:active {
+			transform: translateY(1px);
+		}
+
+		.tour-btn.active-mode {
+			background: linear-gradient(135deg, #4CAF50, #2E7D32);
+			border-color: #4CAF50;
+			color: white;
+			box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+		}
+	</style>
+	<div id="tour-menu-panel">
+		<!-- Auto Tour (Play) -->
+		<button class="tour-btn" id="tbtn-auto" title="자동 투어 (Auto Tour)">
+			<svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+				stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<polygon points="5 3 19 12 5 21 5 3" />
+			</svg>
+		</button>
+		<!-- Enter (Door In) -->
+		<button class="tour-btn" id="tbtn-enter" title="입장 (Enter)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+				<polyline points="10 17 15 12 10 7" />
+				<line x1="15" y1="12" x2="3" y2="12" />
+			</svg>
+		</button>
+		<!-- Exit (Log Out) -->
+		<button class="tour-btn" id="tbtn-exit" title="퇴장 (Exit)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+				<polyline points="16 17 21 12 16 7" />
+				<line x1="21" y1="12" x2="9" y2="12" />
+			</svg>
+		</button>
+		<!-- Folder (Select Files) -->
+		<button class="tour-btn" id="tbtn-folder" title="폴더 선택 (Open Folder)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+			</svg>
+		</button>
+		<!-- Overview (Eye) -->
+		<button class="tour-btn" id="tbtn-overview" title="전체보기 (Overview)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+				<circle cx="12" cy="12" r="3" />
+			</svg>
+		</button>
+
+		<!-- Wall View (Image/Frame) -->
+		<button class="tour-btn" id="tbtn-wall" title="근접보기 (Close Up)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+				<circle cx="8.5" cy="8.5" r="1.5" />
+				<polyline points="21 15 16 10 5 21" />
+			</svg>
+		</button>
+
+		<!-- Focus (Target) -->
+		<button class="tour-btn" id="tbtn-focus" title="집중보기 (Focus)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="12" cy="12" r="10" />
+				<line x1="12" y1="8" x2="12" y2="16" />
+				<line x1="8" y1="12" x2="16" y2="12" />
+			</svg>
+		</button>
+
+
+
+		<!-- Close (Hide Menu) -->
+		<button class="tour-btn" id="tbtn-close" title="프로그램 종료 (Exit Program)">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round">
+				<line x1="18" y1="6" x2="6" y2="18"></line>
+				<line x1="6" y1="6" x2="18" y2="18"></line>
+			</svg>
+		</button>
+
+
+	</div>
+
+	<!-- Hidden Folder Input for Logic -->
+	<input type="file" id="folder-input" webkitdirectory directory multiple style="display: none;">
+	<input type="file" id="music-folder-input" webkitdirectory directory multiple style="display: none;">
+
+	<div id="loading-overlay" class="hidden">
+		<div class="loader"></div>
+		<p id="loading-text">진행 중...</p>
+	</div>
+
+	<canvas id="webgl-canvas"></canvas>
+
+
+
+	<!-- Settings Panel -->
+	<style>
+		/* Import Inter font for better small text readability */
+		@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+		/* New Settings Panel Styles - Compact Version */
+		#settings-panel.expanded-panel {
+			width: 780px;
+			/* Compact width */
+			height: 520px;
+			/* Compact height */
+			display: flex;
+			flex-direction: column;
+			padding: 0;
+			max-width: 95vw;
+			max-height: 90vh;
+			z-index: 2000;
+			background: rgba(18, 18, 18, 0.96);
+			border: 1.5px solid rgba(100, 100, 100, 0.8);
+			border-radius: 10px;
+			backdrop-filter: blur(12px);
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		}
+
+		/* Interior Panel Styles - 너비 1/4 줄이고 높이 증가 */
+		#interior-panel.expanded-panel {
+			width: 913px;
+			/* 1217 * 0.75 (1/4 줄임) */
+			height: 900px;
+			/* 높이 증가 */
+			display: flex;
+			flex-direction: column;
+			padding: 0;
+			max-width: 95vw;
+			max-height: 90vh;
+			z-index: 2000;
+			background: rgba(18, 18, 18, 0.96);
+			border: 1.5px solid rgba(100, 100, 100, 0.8);
+			border-radius: 10px;
+			backdrop-filter: blur(12px);
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		}
+
+		#settings-panel .panel-header {
+			padding: 10px 16px;
+			background: rgba(255, 255, 255, 0.05);
+			border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			font-weight: 600;
+			font-size: 0.95rem;
+			color: #fff;
+			letter-spacing: 0.3px;
+		}
+
+		#interior-panel .panel-header {
+			padding: 10px 16px;
+			background: rgba(255, 255, 255, 0.05);
+			border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			font-weight: 600;
+			font-size: 0.95rem;
+			color: #fff;
+			letter-spacing: 0.3px;
+		}
+
+		#btn-particle-toggle {
+			background: rgba(100, 200, 100, 0.3);
+			border: 1px solid rgba(100, 200, 100, 0.5);
+			color: #fff;
+			padding: 4px 12px;
+			border-radius: 4px;
+			cursor: pointer;
+			font-size: 0.75rem;
+			font-family: inherit;
+			transition: all 0.2s;
+			-webkit-app-region: no-drag;
+		}
+
+		#btn-particle-toggle:hover {
+			background: rgba(100, 200, 100, 0.5);
+			border-color: rgba(100, 200, 100, 0.7);
+		}
+
+		#btn-particle-toggle.particle-off {
+			background: rgba(200, 100, 100, 0.3);
+			border-color: rgba(200, 100, 100, 0.5);
+		}
+
+		#btn-particle-toggle.particle-off:hover {
+			background: rgba(200, 100, 100, 0.5);
+			border-color: rgba(200, 100, 100, 0.7);
+		}
+
+		.settings-layout {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			flex: 1;
+			overflow: hidden;
+			gap: 0;
+		}
+
+		.settings-column {
+			padding: 14px;
+			overflow-y: auto;
+		}
+
+		.settings-column h3 {
+			font-size: 0.85rem;
+			margin: 0 0 10px 0;
+			font-weight: 600;
+			letter-spacing: 0.5px;
+		}
+
+		.left-col {
+			width: 38%;
+			background: rgba(0, 0, 0, 0.2);
+			border-right: 1px solid rgba(255, 255, 255, 0.08);
+			min-width: 200px;
+		}
+
+		.right-col {
+			width: 62%;
+		}
+
+		.interior-layout {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			overflow: hidden;
+			min-height: 0;
+		}
+
+		.interior-section {
+			padding: 14px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+		}
+
+		.interior-section.scrollable {
+			overflow-y: auto;
+		}
+
+		.interior-top {
+			flex: 1;
+			min-height: 0;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+			background: rgba(0, 0, 0, 0.15);
+		}
+
+		.interior-bottom {
+			flex: 0 0 auto;
+			padding-top: 16px;
+			margin-top: auto;
+		}
+
+		.interior-tabs {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 6px;
+			margin-bottom: 12px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+			padding-bottom: 8px;
+			flex-wrap: wrap;
+		}
+
+		.interior-tabs .tab-buttons {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+
+		.interior-tabs .material-info {
+			padding: 4px 8px;
+			background: rgba(255, 255, 255, 0.06);
+			border: 1px solid rgba(255, 255, 255, 0.08);
+			border-radius: 6px;
+			color: #bbb;
+			font-size: 0.75rem;
+			white-space: nowrap;
+		}
+
+		.tab-btn {
+			background: transparent;
+			border: none;
+			color: #888;
+			padding: 5px 11px;
+			border-radius: 14px;
+			cursor: pointer;
+			font-weight: 500;
+			transition: all 0.2s;
+			font-family: inherit;
+			font-size: 0.75rem;
+			letter-spacing: 0.3px;
+		}
+
+		.tab-btn:hover {
+			color: #ccc;
+			background: rgba(255, 255, 255, 0.06);
+		}
+
+		.tab-btn.active {
+			color: #fff;
+			background: rgba(255, 255, 255, 0.15);
+			box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+		}
+
+		.material-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));
+			gap: 8px;
+		}
+
+		.material-card {
+			cursor: pointer;
+			border-radius: 6px;
+			overflow: hidden;
+			background: #2a2a2a;
+			transition: transform 0.15s, box-shadow 0.15s;
+			border: 1.5px solid transparent;
+			box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+		}
+
+		.material-card:hover {
+			transform: translateY(-3px);
+			box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+		}
+
+		.material-card.selected {
+			border-color: #4db8ff;
+			box-shadow: 0 0 10px rgba(77, 184, 255, 0.5);
+		}
+
+		.material-card canvas {
+			width: 100%;
+			height: auto;
+			display: block;
+			aspect-ratio: 1/1;
+			object-fit: cover;
+		}
+
+		.material-card .label {
+			font-size: 0.65rem;
+			padding: 5px 4px;
+			text-align: center;
+			color: #e0e0e0;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			background: rgba(0, 0, 0, 0.5);
+			font-weight: 500;
+			letter-spacing: 0.2px;
+		}
+
+		/* Control overrides */
+		.control-group {
+			margin-bottom: 12px;
+		}
+
+		.control-group label {
+			display: block;
+			margin-bottom: 5px;
+			color: #ccc;
+			font-size: 0.75rem;
+			font-weight: 500;
+			letter-spacing: 0.3px;
+		}
+
+		.control-group input[type="range"] {
+			width: 100%;
+			height: 4px;
+		}
+
+		.control-group hr {
+			margin: 12px 0 !important;
+		}
+	</style>
+	<div id="settings-panel" class="hidden expanded-panel">
+		<div class="panel-header">
+			<span>⚙️ Gallery Settings</span>
+			<button id="btn-close-settings">×</button>
+		</div>
+
+		<div class="settings-layout">
+			<!-- Left Column: Tour Settings -->
+			<div class="settings-column">
+				<h3>🚌 Tour</h3>
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label>Camera Speed <span id="val-camera-speed">4.0</span> km/h</label>
+					<input type="range" id="set-camera-speed" min="1.0" max="25.0" step="0.5" value="4.0">
+				</div>
+				<div class="control-group">
+					<label>Turn Speed x<span id="val-turn-speed">1.0</span></label>
+					<input type="range" id="set-turn-speed" min="0.1" max="6.0" step="0.1" value="1.0">
+				</div>
+
+				<div class="control-group">
+					<label>Pause Time <span id="val-wait-time">1.0</span>s</label>
+					<input type="range" id="set-wait-time" min="0.0" max="10.0" step="0.5" value="1.0">
+				</div>
+				<div class="control-group">
+					<label>View Time <span id="val-view-time">5.0</span>s</label>
+					<input type="range" id="set-view-time" min="1.0" max="60.0" step="1.0" value="5.0">
+				</div>
+
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label>Eye Height <span id="val-height">1.8</span>m</label>
+					<input type="range" id="set-height" min="1.2" max="2.8" step="0.1" value="1.8">
+				</div>
+				<div class="control-group">
+					<label>View Dist <span id="val-dist">1.5</span>m</label>
+					<input type="range" id="set-dist" min="0.5" max="4.0" step="0.5" value="1.5">
+				</div>
+				<div class="control-group">
+					<label>Closeup Freq <span id="val-closeup-freq">30%</span></label>
+					<input type="range" id="set-closeup-freq" min="0" max="100" step="5" value="30">
+				</div>
+
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label>Outdoor Speed x<span id="val-outdoor-speed">1</span></label>
+					<input type="range" id="set-outdoor-speed" min="1" max="50" step="1" value="1" title="정원 투어 속도 배속">
+				</div>
+				<div class="control-group">
+					<label>Pass Speed x<span id="val-pass-speed">1</span></label>
+					<input type="range" id="set-pass-speed" min="1" max="50" step="1" value="1" title="방이동시 속도 배속">
+				</div>
+			</div>
+
+			<!-- Right Column: Advanced Settings & Music -->
+			<div class="settings-column" style="border-left: 1px solid rgba(255,255,255,0.08);">
+				<h3>⚙️ Advanced</h3>
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label>Sampling (Check) <span id="val-substeps">32</span>x</label>
+					<input type="range" id="set-substeps" min="1" max="128" step="1" value="32"
+						title="Collision/Sensor Check Rate">
+				</div>
+				<div class="control-group">
+					<label style="display:flex; justify-content:space-between; align-items:center;">
+						<span>Update (Move) <span id="val-updates">32</span>x</span>
+						<label
+							style="font-size:0.7rem; margin:0; display:flex; align-items:center; gap:3px; cursor:pointer;">
+							<input type="checkbox" id="check-lock-rate" checked> 🔒 Lock
+						</label>
+					</label>
+					<input type="range" id="set-updates" min="1" max="128" step="1" value="32"
+						title="Physics Integration Rate">
+				</div>
+
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label style="display:flex; justify-content:space-between; align-items:center;">
+						<span>Background Music</span>
+						<label
+							style="font-size:0.7rem; margin:0; display:flex; align-items:center; gap:3px; cursor:pointer;">
+							<input type="checkbox" id="check-auto-replay-music"> 🔁 Auto replay
+						</label>
+					</label>
+					<button id="btn-select-music" style="
+					width: 100%;
+					padding: 6px;
+					background: rgba(255,255,255,0.1);
+					border: 1px solid rgba(255,255,255,0.2);
+					color: #eee;
+					border-radius: 4px;
+					cursor: pointer;
+					font-family: inherit;
+					font-size: 0.75rem;
+					transition: background 0.2s;
+					">Select Music Folder 🎵</button>
+					<div id="current-music-track"
+						style="font-size: 0.65rem; color: #888; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Interior Panel -->
+	<div id="interior-panel" class="hidden expanded-panel">
+		<div class="panel-header">
+			<span>🛋️ Interior / Theme</span>
+			<div style="display: flex; align-items: center; gap: 10px;">
+				<button id="btn-particle-toggle">Particle ON</button>
+				<button id="btn-close-interior">×</button>
+			</div>
+		</div>
+
+		<div class="interior-layout">
+			<!-- Top: Interior Selection -->
+			<div class="interior-section interior-top">
+				<h3>🎨 Interior</h3>
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+				<div class="interior-tabs">
+					<div class="tab-buttons">
+						<button class="tab-btn active" data-tab="floor">Floors</button>
+						<button class="tab-btn" data-tab="corridor">Corridor</button>
+						<button class="tab-btn" data-tab="wall">Walls</button>
+						<button class="tab-btn" data-tab="ceiling">Ceilings</button>
+						<button class="tab-btn" data-tab="sky">Sky</button>
+					</div>
+					<div id="material-info" class="material-info" style="display: none;"></div>
+				</div>
+
+				<div id="material-list" class="material-grid">
+					<!-- Populated by settings.js -->
+					<div class="loader-small" style="text-align:center; padding:20px; color:#888;">Loading samples...
+					</div>
+				</div>
+
+				<!-- Hidden Selects for Backward Compatibility (Synced by settings.js) -->
+				<div style="display:none;">
+					<select id="set-wall-type"></select>
+					<select id="set-floor-type"></select>
+					<select id="set-ceiling-type"></select>
+					<select id="set-corridor-floor-type"></select>
+				</div>
+			</div>
+
+			<!-- Bottom: Theme -->
+			<div class="interior-section interior-bottom scrollable">
+				<h3>🎭 Theme</h3>
+				<hr style="border:0; border-top:1px solid rgba(255,255,255,0.08); margin: 8px 0;">
+
+				<div class="control-group">
+					<label>Select Theme</label>
+					<select id="theme-select" style="
+						width: 100%;
+						padding: 6px;
+						background: rgba(255,255,255,0.1);
+						border: 1px solid rgba(255,255,255,0.2);
+						color: #eee;
+						border-radius: 4px;
+						font-family: inherit;
+						font-size: 0.75rem;
+						">
+						<option value="default">Default Theme</option>
+					</select>
+				</div>
+
+				<div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+					<button id="btn-theme-load" class="theme-btn" title="Load selected theme">📂 Load</button>
+					<button id="btn-theme-save" class="theme-btn" title="Save current settings to selected theme">💾
+						Save</button>
+				</div>
+
+				<div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+					<button id="btn-theme-add" class="theme-btn" title="Create new theme">➕ New</button>
+					<button id="btn-theme-rename" class="theme-btn" title="Rename selected theme">✏️ Edit</button>
+					<button id="btn-theme-delete" class="theme-btn" title="Delete selected theme">🗑️ Delete</button>
+				</div>
+
+				<style>
+					.theme-btn {
+						padding: 6px 8px;
+						background: rgba(255, 255, 255, 0.1);
+						border: 1px solid rgba(255, 255, 255, 0.2);
+						color: #eee;
+						border-radius: 4px;
+						cursor: pointer;
+						font-family: inherit;
+						font-size: 0.7rem;
+						transition: all 0.2s;
+						white-space: nowrap;
+					}
+
+					.theme-btn:hover {
+						background: rgba(255, 255, 255, 0.2);
+						transform: translateY(-1px);
+					}
+
+					.theme-btn:active {
+						transform: translateY(0);
+					}
+				</style>
+			</div>
+		</div>
+	</div>
+
+	<div id="context-menu" class="hidden">
+		<div class="menu-item" id="ctx-tour">Tour (On/Off)</div>
+		<div class="menu-item" id="ctx-folder">Folder</div>
+		<div class="menu-item" id="ctx-music">Music (BGM)</div>
+		<div class="menu-item" id="ctx-settings">Settings</div>
+		<div class="menu-item" id="ctx-interior">Interior</div>
+		<div class="menu-item" id="ctx-exit">Exit</div>
+	</div>
+
+	<style>
+		#context-menu {
+			position: absolute;
+			background: rgba(28, 28, 28, 0.95);
+			border: 1px solid rgba(255, 255, 255, 0.1);
+			border-radius: 8px;
+			padding: 6px 0;
+			min-width: 160px;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+			backdrop-filter: blur(10px);
+			z-index: 1000;
+			font-family: 'Outfit', sans-serif;
+			font-size: 14px;
+			color: #eee;
+		}
+
+		#context-menu.hidden {
+			display: none;
+		}
+
+		.menu-item {
+			padding: 10px 16px;
+			cursor: pointer;
+			transition: background 0.2s;
+			display: flex;
+			align-items: center;
+		}
+
+		.menu-item:hover {
+			background: rgba(255, 255, 255, 0.1);
+		}
+	</style>
+	<script src="config.js"></script>
+	<script src="garden.js"></script>
+	<script src="theme-manager.js"></script>
+	<script src="settings.js"></script>
+	<script src="music-storage.js"></script>
+	<script src="script.js"></script>
+	<script src="esc-handler.js"></script>
+</body>
+
+</html>
